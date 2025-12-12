@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GWP Analysis: Cradle-to-Gate (A1-A3)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #fdfbf7; color: #1f2937; }
+        .chart-container { position: relative; width: 100%; max-width: 800px; margin-left: auto; margin-right: auto; height: 400px; max-height: 400px; }
+        .glass-panel { background: rgba(255, 255, 255, 0.95); border: 1px solid #e5e7eb; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05); border-radius: 0.75rem; }
+        .metric-card { transition: all 0.3s ease; }
+        .metric-card:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        /* Responsive adjustments for ranking chart container */
+        #rankingChartContainer { height: 500px; max-height: 600px; }
+        @media (min-width: 768px) { #rankingChartContainer { height: 65vh; max-height: 700px; } }
+    </style>
+    <!-- Chosen Palette: Warm Neutrals & Earth Tones (Stone-50 background, Slate text, Emerald/Rose data colors) -->
+</head>
+<body class="bg-stone-50 text-slate-800">
+
+    <!-- Navigation / Header -->
+    <nav class="bg-white border-b border-stone-200 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between h-16 items-center">
+                <div class="flex items-center">
+                    <span class="text-2xl font-bold text-emerald-800 tracking-tight">EcoImpact<span class="text-stone-500 font-light">Analytics</span></span>
+                </div>
+                <div class="hidden md:flex space-x-8">
+                    <!-- Removed Executive Summary button -->
+                    <button onclick="scrollToSection('manufacturers')" class="text-stone-600 hover:text-emerald-700 font-medium transition-colors">Manufacturer Data</button>
+                    <button onclick="scrollToSection('methodology')" class="text-stone-600 hover:text-emerald-700 font-medium transition-colors">Methodology Check</button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12">
+
+        <!-- Global Title -->
+        <div class="text-center max-w-3xl mx-auto">
+            <h1 class="text-4xl font-bold text-stone-900 mb-4">Global Warming Potential Analysis (A1-A3)</h1>
+            <p class="text-lg text-stone-600 leading-relaxed">
+                An in-depth analysis of cradle-to-gate environmental impacts for construction products, derived from the full GWP dataset. 
+                The analysis confirms a net carbon sequestration driven by biogenic storage, with high variability across products and assessment methods.
+            </p>
+        </div>
+
+        <!-- Context Control: Unit Switcher (Moved from removed section) -->
+        <div class="flex justify-center my-8">
+            <div class="bg-stone-200 p-1 rounded-lg inline-flex">
+                <button id="btn-functional" onclick="setUnit('functional')" class="px-6 py-2 rounded-md text-sm font-semibold shadow-sm bg-white text-emerald-800 transition-all">
+                    Per Functional Unit
+                </button>
+                <button id="btn-declared" onclick="setUnit('declared')" class="px-6 py-2 rounded-md text-sm font-medium text-stone-600 hover:text-stone-900 transition-all">
+                    Per Declared Unit
+                </button>
+            </div>
+        </div>
+
+        <!-- Key Metrics Grid (Hero Metrics - Moved from removed section) -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- Card 1 -->
+            <div class="glass-panel p-6 metric-card border-l-4 border-emerald-500">
+                <h3 class="text-sm font-medium text-stone-500 uppercase tracking-wider">Avg. GWP Total</h3>
+                <div class="mt-2 flex items-baseline">
+                    <span id="metric-avg-total" class="text-3xl font-bold text-emerald-700">0.00</span>
+                    <span class="ml-2 text-sm text-stone-500 unit-label">kg CO2e / FU</span>
+                </div>
+                <p class="mt-2 text-xs text-stone-400">Net Carbon Impact</p>
+            </div>
+            <!-- Card 2 -->
+            <div class="glass-panel p-6 metric-card border-l-4 border-stone-400">
+                <h3 class="text-sm font-medium text-stone-500 uppercase tracking-wider">Avg. GWP Fossil</h3>
+                <div class="mt-2 flex items-baseline">
+                    <span id="metric-avg-fossil" class="text-3xl font-bold text-stone-700">0.00</span>
+                    <span class="ml-2 text-sm text-stone-500 unit-label">kg CO2e / FU</span>
+                </div>
+                <p class="mt-2 text-xs text-stone-400">Production Emissions</p>
+            </div>
+            <!-- Card 3 -->
+            <div class="glass-panel p-6 metric-card border-l-4 border-emerald-300">
+                <h3 class="text-sm font-medium text-stone-500 uppercase tracking-wider">Avg. GWP Biogenic</h3>
+                <div class="mt-2 flex items-baseline">
+                    <span id="metric-avg-biogenic" class="text-3xl font-bold text-emerald-600">0.00</span>
+                    <span class="ml-2 text-sm text-stone-500 unit-label">kg CO2e / FU</span>
+                </div>
+                <p class="mt-2 text-xs text-stone-400">Carbon Storage (Credit)</p>
+            </div>
+        </div>
+
+        <!-- Section 2: Component Analysis (Now the first full section) -->
+        <section class="glass-panel p-8">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                <div class="lg:col-span-1 space-y-4">
+                    <h2 class="text-2xl font-bold text-stone-800">Impact Composition Breakdown</h2>
+                    <p class="text-stone-600">
+                        This section provides the calculated average GWP across all assessed products. It clearly illustrates the interplay between 
+                        positive emissions (fossil GWP) and the significant carbon sink created by biogenic storage (negative GWP).
+                    </p>
+                    <ul class="space-y-3 text-sm">
+                        <li class="flex items-start">
+                            <span class="flex-shrink-0 h-5 w-5 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mr-2">✓</span>
+                            <span><strong>Biogenic Storage:</strong> The CO2 absorbed during tree growth is the largest factor, driving the average net impact towards sequestration.</span>
+                        </li>
+                        <li class="flex items-start">
+                            <span class="flex-shrink-0 h-5 w-5 rounded-full bg-stone-100 text-stone-600 flex items-center justify-center mr-2">!</span>
+                            <span><strong>Fossil Emissions:</strong> Energy used in manufacturing (A1-A3) creates positive emissions, representing the industrial footprint.</span>
+                        </li>
+                    </ul>
+                    <div class="bg-blue-50 p-4 rounded-md border border-blue-100 mt-4">
+                        <h4 class="text-blue-800 font-semibold text-sm mb-1">Key Insight (Average)</h4>
+                        <p id="component-insight" class="text-blue-700 text-xs">
+                            Loading insight...
+                        </p>
+                    </div>
+                </div>
+                <div class="lg:col-span-2 flex flex-col justify-center">
+                    <!-- Chart Container 1 -->
+                    <div class="chart-container">
+                        <canvas id="componentChart"></canvas>
+                    </div>
+                    <p class="text-center text-xs text-stone-400 mt-2">Figure 1: Comparison of Biogenic (Credit) vs Fossil (Debit) Impacts</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 3: Manufacturer Performance -->
+        <section id="manufacturers" class="space-y-6">
+            <div class="border-b border-stone-200 pb-4">
+                <h2 class="text-2xl font-bold text-stone-800">Manufacturer Rankings (GWP Total)</h2>
+                <p class="text-stone-600 mt-2 max-w-4xl">
+                    Use the filter below to isolate the impact of different LCIA methods on manufacturer rankings. 
+                    The data is sorted from highest carbon sequestration (most negative) to highest emission (most positive) for the currently selected unit.
+                </p>
+            </div>
+
+            <div class="glass-panel p-6">
+                <div class="mb-4 flex flex-wrap gap-4 items-center justify-between">
+                    <span class="text-sm font-bold text-stone-500 uppercase">Filter LCIA Method</span>
+                    <select id="lciaFilter" onchange="updateCharts()" class="block w-full md:w-auto rounded-md border-stone-300 shadow-sm focus:border-emerald-500 focus:ring-emerald-500 sm:text-sm p-2 bg-stone-50">
+                        <option value="all">All Manufacturers (All Methods)</option>
+                    </select>
+                </div>
+                
+                <!-- Chart Container 2 -->
+                <div id="rankingChartContainer" class="chart-container">
+                    <canvas id="rankingChart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section 4: The LCIA Anomaly -->
+        <section id="methodology" class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-center bg-stone-100 p-8 rounded-2xl">
+            <div class="order-2 lg:order-1">
+                <!-- Chart Container 3 -->
+                <div class="chart-container">
+                    <canvas id="methodologyChart"></canvas>
+                </div>
+            </div>
+            <div class="order-1 lg:order-2 space-y-4">
+                <h2 class="text-2xl font-bold text-red-900">LCIA Method Variance</h2>
+                <div class="h-1 w-20 bg-red-800 rounded"></div>
+                <p class="text-stone-700 leading-relaxed">
+                    This chart summarizes the average GWP Total for each Life Cycle Impact Assessment (LCIA) method found in the dataset. 
+                    A significant difference is observed: the North American TRACI 2.1 method yields a significantly positive GWP average, 
+                    while the European CML and EF methods result in net carbon sequestration (negative).
+                </p>
+                <div class="bg-white p-4 rounded shadow-sm border-l-4 border-red-500">
+                    <h4 class="font-bold text-red-700 mb-1">Key Implication</h4>
+                    <p class="text-sm text-stone-600">
+                        The choice of methodology dramatically alters the environmental profile of the product. This indicates a potential disparity 
+                        in biogenic carbon accounting rules or system boundaries between North American and European standards, especially in the A1-A3 phase.
+                    </p>
+                </div>
+                <p class="text-sm italic text-stone-500">
+                    *Averages are calculated across all products assessed under each respective method in the provided dataset.
+                </p>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-stone-800 text-stone-300 py-12 mt-12">
+        <div class="max-w-7xl mx-auto px-4 text-center">
+            <p class="mb-4">Data Source: "GWP A1-A3.xlsx" (Processed)</p>
+            <p class="text-sm text-stone-500">
+                A1-A3 refers to the "Cradle-to-Gate" phase: Raw Material Supply (A1), Transport (A2), and Manufacturing (A3).
+                <br>Analysis generated via Canvas.
+            </p>
+        </div>
+    </footer>
+
+    <!-- JavaScript Application Logic -->
+    <script>
+        // --- Data Storage: Full CSV Data Snippet ---
+        const csvDataString = `Manufacturer,Impact Metric,Impact per declared Unit (A1-A3),Impact per functional unit (A1-A3),LCIA method
+Gutex Holzfaserplattenwerk,GWP total ,-1.1448300000000002,-0.044648370000000007,CML 2016
+Gutex Holzfaserplattenwerk,GWP biogenic ,-1.1448300000000002,-0.044648370000000007,CML 2016
+Gutex Holzfaserplattenwerk,GWP fossil,9.145,0.356655,CML 2016
+Steicofloc Group,GWP total ,-1.3233000000000001,-0.0502854,CML 2001
+Steicofloc Group,GWP biogenic ,-1.65,-0.062699999999999992,CML 2001
+Steicofloc Group,GWP fossil,0,0,CML 2001
+Pavawall_Soprema SAS,GWP total ,0,0,CML 2016
+Pavawall_Soprema SAS,GWP biogenic ,0,0,CML 2016
+Pavawall_Soprema SAS,GWP fossil,0,0,CML 2016
+Blue Ridge Fiberboard,GWP total ,188.4,2.355,TRACI 2.1
+Blue Ridge Fiberboard,GWP biogenic ,-0.44,-0.0055,TRACI 2.1
+Blue Ridge Fiberboard,GWP fossil,188.84,2.3605,TRACI 2.1
+North American Fiberboard Association,GWP total ,196.13,7.413714,TRACI 2.1
+North American Fiberboard Association,GWP biogenic ,-407.22,-15.392916000000001,TRACI 2.1
+Gutex Holzfaserplattenwerk ,GWP total ,-163,-7.0089999999999995,CML 2016
+Knauf Insualtion,GWP total ,3.75,0.35625,EF 3.0
+Knauf Insualtion,GWP fossil,8.5,0.8075,EF 3.0
+Knauf Insualtion,GWP biogenic ,-4.76,-0.4522,EF 3.0
+Knauf Insualtion,GWP LULUC,0.00969,0.00092055000000000012,EF 3.0
+Schneider Best Wood ,GWP LULUC,0.235,0.0099875,CML 2016
+Svenska Termtra AB,GWP total ,-1.62,-0.061560000000000004,CML 2016
+Svenska Termtra AB,GWP biogenic ,-1.62,-0.061560000000000004,CML 2016
+Svenska Termtra AB,GWP fossil,0,0,CML 2016
+Steico SE wet,GWP total ,-114.1,-5.430225,CML IA 2013
+Steico SE wet,GWP biogenic ,-125.7,-5.98065,CML IA 2013
+Steico SE wet,GWP fossil,11.6,0.550425,CML IA 2013
+Steico SE dry,GWP total ,-81.6,-3.262848,CML IA 2013
+Steico SE dry,GWP biogenic ,-96,-3.8436,CML IA 2013
+Steico SE dry,GWP fossil,14.4,0.580752,CML IA 2013
+Steico SE flexible,GWP total ,-28.3,-1.13088,CML IA 2013
+Steico SE flexible,GWP biogenic ,-40.8,-1.631856,CML IA 2013
+Steico SE flexible,GWP fossil,12.5,0.500976,CML IA 2013
+Steicozell injected,GWP total ,-0.40,-0.0136,CML IA 2013
+Steicozell injected,GWP biogenic ,-0.40,-0.0136,CML IA 2013
+Steicozell injected,GWP fossil,0,0,CML IA 2013
+Steicotherm,GWP total ,0,0,EF 3.0
+Steicotherm,GWP biogenic ,0,0,EF 3.0
+Steicotherm,GWP fossil,0,0,EF 3.0
+Sonae Arauco S.A,GWP total ,-489,-68.46,EF 3.0
+Sonae Arauco S.A,GWP biogenic ,-496,-69.44,EF 3.0
+Sonae Arauco S.A,GWP fossil,7.4,1.036,EF 3.0
+Hunton Fiber AS,GWP total ,-2.55,-0.0969,CML 2016
+Hunton Fiber AS,GWP biogenic ,-3.35,-0.1273,CML 2016
+Hunton Fiber AS,GWP fossil,0.8,0.0304,CML 2016
+BetonWood Fibertherm,GWP total ,-173.1,-6.5778,CML 2016
+BetonWood Fibertherm,GWP biogenic ,-183.1,-6.9578,CML 2016
+BetonWood Fibertherm,GWP fossil,10,0.38,CML 2016
+Schneider Best Wood ,GWP total ,-174,-7.4,CML 2016
+Schneider Best Wood ,GWP biogenic ,-184,-7.83,CML 2016
+Schneider Best Wood ,GWP fossil,9.765,0.4157625,CML 2016
+Gutex WIP,GWP total ,-37.9,-1.3644,CML 2016
+Gutex WIP,GWP biogenic ,-44,-1.584,CML 2016
+Gutex WIP,GWP fossil,6.1,0.2196,CML 2016
+`;
+
+        let structuredData = {};
+        let rawData = [];
+        let stats = { functional: {}, declared: {} };
+        let methodAverages = {};
+        let methodList = new Set();
+        let currentUnit = 'functional';
+        let componentChartInstance = null;
+        let rankingChartInstance = null;
+        let methodologyChartInstance = null;
+
+        // --- Data Processing Functions ---
+        function parseCSV() {
+            const lines = csvDataString.trim().split('\n');
+            const data = {};
+
+            for (let i = 1; i < lines.length; i++) {
+                const parts = lines[i].split(',').map(p => p.trim());
+                if (parts.length < 5) continue;
+
+                const [manufacturer, metricFull, declared, functional, method] = parts;
+                const metric = metricFull.toLowerCase().replace('gwp ', '').trim();
+                const manName = manufacturer.trim();
+
+                if (!data[manName]) {
+                    data[manName] = {
+                        method: method.trim(),
+                        metrics: {
+                            total: { declared: 0, functional: 0 },
+                            fossil: { declared: 0, functional: 0 },
+                            biogenic: { declared: 0, functional: 0 },
+                            luluc: { declared: 0, functional: 0 }
+                        }
+                    };
+                }
+
+                methodList.add(method.trim());
+                
+                const declaredValue = parseFloat(declared) || 0;
+                const functionalValue = parseFloat(functional) || 0;
+
+                if (data[manName].metrics[metric]) {
+                    data[manName].metrics[metric].declared = declaredValue;
+                    data[manName].metrics[metric].functional = functionalValue;
+                }
+            }
+            structuredData = data;
+        }
+
+        function generateDataStructures() {
+            rawData = [];
+            const metrics = ['total', 'fossil', 'biogenic', 'luluc'];
+            const sums = { declared: {}, functional: {} };
+            metrics.forEach(m => {
+                sums.declared[m] = 0;
+                sums.functional[m] = 0;
+            });
+
+            methodAverages = {};
+
+            let manufacturerCount = 0;
+
+            for (const name in structuredData) {
+                const data = structuredData[name];
+                const method = data.method;
+                const totalFunc = data.metrics.total.functional;
+
+                // 1. Populate rawData (for ranking)
+                rawData.push({
+                    name: name,
+                    method: method,
+                    declared: data.metrics.total.declared,
+                    functional: totalFunc,
+                    type: totalFunc < 0 ? 'negative' : (totalFunc > 0 ? 'positive' : 'neutral')
+                });
+
+                // 2. Calculate global sums (for hero metrics)
+                manufacturerCount++;
+                metrics.forEach(m => {
+                    sums.declared[m] += data.metrics[m].declared;
+                    sums.functional[m] += data.metrics[m].functional;
+                });
+
+                // 3. Calculate method sums (for methodology chart)
+                if (!methodAverages[method]) {
+                    methodAverages[method] = { sum: 0, count: 0 };
+                }
+                methodAverages[method].sum += totalFunc;
+                methodAverages[method].count++;
+            }
+
+            // Calculate final averages
+            if (manufacturerCount > 0) {
+                const calculateAvg = (unit, metric) => sums[unit][metric] / manufacturerCount;
+                
+                stats.functional = {
+                    total: calculateAvg('functional', 'total'),
+                    fossil: calculateAvg('functional', 'fossil'),
+                    biogenic: calculateAvg('functional', 'biogenic'),
+                    luluc: calculateAvg('functional', 'luluc')
+                };
+                stats.declared = {
+                    total: calculateAvg('declared', 'total'),
+                    fossil: calculateAvg('declared', 'fossil'),
+                    biogenic: calculateAvg('declared', 'biogenic'),
+                    luluc: calculateAvg('declared', 'luluc')
+                };
+            }
+
+            for (const method in methodAverages) {
+                if (methodAverages[method].count > 0) {
+                    methodAverages[method] = methodAverages[method].sum / methodAverages[method].count;
+                }
+            }
+        }
+
+        // --- Core Interaction Handling ---
+        function setUnit(unit) {
+            currentUnit = unit;
+            
+            const btnFunc = document.getElementById('btn-functional');
+            const btnDecl = document.getElementById('btn-declared');
+            
+            if (unit === 'functional') {
+                btnFunc.className = "px-6 py-2 rounded-md text-sm font-semibold shadow-sm bg-white text-emerald-800 transition-all";
+                btnDecl.className = "px-6 py-2 rounded-md text-sm font-medium text-stone-600 hover:text-stone-900 transition-all";
+                document.querySelectorAll('.unit-label').forEach(el => el.textContent = "kg CO2e / FU");
+            } else {
+                btnDecl.className = "px-6 py-2 rounded-md text-sm font-semibold shadow-sm bg-white text-emerald-800 transition-all";
+                btnFunc.className = "px-6 py-2 rounded-md text-sm font-medium text-stone-600 hover:text-stone-900 transition-all";
+                document.querySelectorAll('.unit-label').forEach(el => el.textContent = "kg CO2e / Declared Unit");
+            }
+
+            updateUI();
+            updateCharts();
+        }
+
+        function updateUI() {
+            // Update Hero Metrics
+            const data = stats[currentUnit];
+            document.getElementById("metric-avg-total").textContent = data.total.toFixed(2);
+            document.getElementById("metric-avg-fossil").textContent = data.fossil.toFixed(2);
+            document.getElementById("metric-avg-biogenic").textContent = data.biogenic.toFixed(2);
+
+            // Update Component Insight Text
+            // Handle division by zero/near-zero for ratio calculation
+            const fossilAvg = data.fossil;
+            let ratio = 0;
+            if (fossilAvg !== 0) {
+                ratio = (data.biogenic / fossilAvg).toFixed(1) * -1;
+            }
+            
+            const insightText = `On average, for every unit of fossil CO2 emitted (${data.fossil.toFixed(2)} kg CO2e), 
+                                these products sequester approximately ${ratio} units of biogenic CO2 (${data.biogenic.toFixed(2)} kg CO2e credit).`;
+            document.getElementById('component-insight').textContent = insightText;
+        }
+
+        // --- Navigation Logic ---
+        function scrollToSection(id) {
+            document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
+        }
+
+        // --- Chart Implementation ---
+        function initCharts() {
+            Chart.defaults.font.family = "'Inter', sans-serif";
+            Chart.defaults.color = '#4b5563';
+
+            // 1. Component Chart (Stacked/Grouped)
+            const ctxComp = document.getElementById('componentChart').getContext('2d');
+            componentChartInstance = new Chart(ctxComp, {
+                type: 'bar',
+                data: getComponentData(),
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'top' },
+                        title: { display: true, text: 'Average GWP Contributions' }
+                    },
+                    scales: {
+                        y: { 
+                            title: { display: true, text: 'kg CO2 eq' }
+                        }
+                    }
+                }
+            });
+
+            // 2. Ranking Chart (Horizontal Bar)
+            const ctxRank = document.getElementById('rankingChart').getContext('2d');
+            rankingChartInstance = new Chart(ctxRank, {
+                type: 'bar',
+                data: getRankingData(),
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const row = rawData.find(r => r.name.trim() === context.label.trim());
+                                    // Fallback if rawData search fails (though shouldn't happen)
+                                    const method = row ? row.method : 'N/A';
+                                    return `${context.raw.toFixed(4)} kg CO2e (${method})`;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { 
+                            title: { display: true, text: 'GWP Total (kg CO2e)' },
+                            grid: { 
+                                // Added safety checks for ctx.tick and ctx.tick.value
+                                color: (ctx) => (ctx.tick && ctx.tick.value === 0) ? '#000' : '#e5e7eb', 
+                                lineWidth: (ctx) => (ctx.tick && ctx.tick.value === 0) ? 2 : 1 
+                            }
+                        },
+                        y: {
+                            ticks: {
+                                callback: function(value, index, ticks) {
+                                    // Custom label wrapping for long manufacturer names
+                                    const label = this.getLabelForValue(value);
+                                    if (label && label.length > 20) return label.match(/.{1,20}/g);
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // 3. Methodology Chart
+            const ctxMethod = document.getElementById('methodologyChart').getContext('2d');
+            const methodLabels = Object.keys(methodAverages).sort();
+            const methodData = methodLabels.map(m => methodAverages[m]);
+
+            methodologyChartInstance = new Chart(ctxMethod, {
+                type: 'bar',
+                data: {
+                    labels: methodLabels,
+                    datasets: [{
+                        label: 'Avg Impact',
+                        data: methodData,
+                        backgroundColor: methodData.map(d => d > 0 ? '#ef4444' : '#10b981'),
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        title: { display: true, text: 'Average GWP Total by LCIA Method (Functional Unit)' },
+                        legend: { display: false }
+                    },
+                    scales: {
+                        y: {
+                            title: { display: true, text: 'Average GWP Total (kg CO2e)' }
+                        },
+                        x: {
+                            grid: { 
+                                // Added safety checks for ctx.tick and ctx.tick.value
+                                color: (ctx) => (ctx.tick && ctx.tick.value === 0) ? '#000' : '#e5e7eb', 
+                                lineWidth: (ctx) => (ctx.tick && ctx.tick.value === 0) ? 2 : 1 
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function updateCharts() {
+            // Update Component Chart
+            componentChartInstance.data = getComponentData();
+            componentChartInstance.update();
+
+            // Update Ranking Chart
+            rankingChartInstance.data = getRankingData();
+            rankingChartInstance.update();
+        }
+
+        // --- Data Processors for Charts ---
+
+        function getComponentData() {
+            const d = stats[currentUnit];
+            return {
+                labels: ['GWP Total (Net)', 'GWP Fossil (Emissions)', 'GWP Biogenic (Storage)'],
+                datasets: [{
+                    label: 'Impact Value',
+                    data: [d.total, d.fossil, d.biogenic],
+                    backgroundColor: [
+                        d.total > 0 ? '#dc2626' : '#047857', // Red or Dark Green
+                        '#57534e', // Stone-600 for Fossil
+                        '#34d399'  // Emerald-400 for Biogenic
+                    ],
+                    borderWidth: 0
+                }]
+            };
+        }
+
+        function getRankingData() {
+            const filterVal = document.getElementById('lciaFilter').value;
+            let filtered = rawData;
+            
+            if (filterVal !== 'all') {
+                filtered = rawData.filter(d => d.method === filterVal);
+            }
+
+            // Sort: Most negative (best sequestration) at top
+            filtered.sort((a, b) => a[currentUnit] - b[currentUnit]);
+
+            return {
+                labels: filtered.map(d => d.name),
+                datasets: [{
+                    label: 'GWP Total',
+                    data: filtered.map(d => d[currentUnit]),
+                    backgroundColor: filtered.map(d => {
+                        const val = d[currentUnit];
+                        if (val > 0) return '#f87171'; // Red
+                        if (val === 0) return '#d6d3d1';  // Grey
+                        return '#10b981'; // Emerald
+                    }),
+                    borderRadius: 4
+                }]
+            };
+        }
+        
+        // --- Initialization ---
+        document.addEventListener('DOMContentLoaded', () => {
+            parseCSV();
+            generateDataStructures();
+            
+            // Populate filter dropdown with unique LCIA methods
+            const filterEl = document.getElementById('lciaFilter');
+            const sortedMethods = Array.from(methodList).sort();
+            sortedMethods.forEach(method => {
+                const option = document.createElement('option');
+                option.value = method;
+                option.textContent = method;
+                filterEl.appendChild(option);
+            });
+
+            initCharts();
+            setUnit(currentUnit); // Initialize UI with default 'functional' unit
+        });
+    </script>
+</body>
+</html>
